@@ -1,1 +1,9 @@
-# in-turno
+# SuPeR InTurno
+Registro personale di entrate, uscite e turni spezzati. Next.js, Supabase, PWA online-first.
+## Avvio
+Node 24. npm ci; npm run dev. Impostare NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY come InVino e InGiro. Importare in Vercel come Next.js.
+## Database
+Progetto condiviso wpelmwygixoqmvcijpqf; migrazioni canoniche nel repository SuperStartApp/in-vino. Le tabelle turno_profiles e turno_days sono isolate per auth.uid() con RLS. Nessun accesso anonimo. Creare un account nell'area Auth di Supabase, poi accedere e impostare il cognome e nome. Nessuna registrazione pubblica nella UI.
+Timbrature registrate dal server con precisione al minuto, fuso immutabile Europe/Rome. Giorno di inizio anche nei turni notturni. Solo intervalli chiusi contribuiscono ai totali. Le correzioni manuali richiedono conferma di salvataggio, con rilevazione delle modifiche concorrenti. Riposo, ferie, malattia e permesso rappresentano giornate intere senza timbrature. Il negozio è a testo libero, uno per giornata.
+## Report
+PDF A4 orizzontale, foglio Excel mensile con ore effettive, domeniche in tinta tenue; intervalli multipli, nome dipendente, store, assenze, note, totale mensile. Sessione persistente, PWA installabile, connessione necessaria per timbrare. Nessuna risposta privata in cache. Il registro è personale e non trasmette automaticamente dati al datore di lavoro.
