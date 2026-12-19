@@ -26,3 +26,14 @@ export function sunday(day:string){return new Date(day+"T12:00:00Z").getUTCDay()
 export function spanEndText(s:Span,day:string){return s.end?localTime(s.end)+(localDate(new Date(s.end))!==day?" (+1g)":""):"—"}
 export function reportDays(days:WorkDay[],month:string){const byDate=new Map(days.map(d=>[d.work_date,d]));return monthDates(month).map(date=>({date,day:byDate.get(date)??null,minutes:minutes(byDate.get(date)?.intervals??[])}))}
 export function validateSpans(spans:Span[],day:string){let prior=-Infinity;for(let i=0;i<spans.length;i++){const s=spans[i],a=Date.parse(s.start),b=s.end?Date.parse(s.end):null;if(!Number.isFinite(a)||localDate(new Date(a))!==day||a<prior||b!==null&&(!Number.isFinite(b)||b<a||b-a>24*3600000)||b===null&&i!==spans.length-1)throw Error("Controlla gli orari: devono essere ordinati, non sovrapposti e con una sola entrata aperta.");prior=b??Infinity}return spans}
+
+export type PunchField="start"|"end";
+export interface PunchTarget {day:WorkDay;index:number;field:PunchField;time:string}
+export interface PunchCorrection {id:string;work_date:string;span_index:number;field:PunchField;old_time:string;new_time:string;corrected_at:string}
+export function punchTarget(day:WorkDay,index:number,field:PunchField):PunchTarget|null{const time=day.intervals[index]?.[field];return time?{day,index,field,time}:null}
+export function latestPunch(days:WorkDay[],today:string):PunchTarget|null{
+ let latest:PunchTarget|null=null;
+ for(const day of days){for(let i=0;i<day.intervals.length;i++)for(const field of ["start","end"] as const){const target=punchTarget(day,i,field);if(!target)continue;if(localDate(new Date(target.time))!==today&&!(field==="start"&&day.intervals[i].end===null))continue;if(!latest||Date.parse(target.time)>=Date.parse(latest.time))latest=target;}}
+ return latest;
+}
+export function correctedPunchTime(target:PunchTarget,time:string){if(time===localTime(target.time))return target.time;const value=romeDateTime(localDate(new Date(target.time)),time);const spans=target.day.intervals.map((s,i)=>i===target.index?{...s,[target.field]:value}:s);validateSpans(spans,target.day.work_date);return value}
