@@ -7,3 +7,17 @@ test("reject overlap and nonfinal open interval",()=>{const d="2026-12-19";asser
 test("monthly calendar including empty and Sundays",()=>{assert.equal(monthDates("2024-02").length,29);assert.equal(monthStep("2026-12",1),"2027-01");assert.equal(sunday("2026-12-20"),true);assert.equal(reportDays([],"2026-12").length,31)});
 
 test("quick correction targets the latest punch, retains split shift and rejects invalid corrections",async()=>{const {latestPunch,punchTarget,correctedPunchTime}=await import("../lib/model.ts");const d="2026-12-19",day={user_id:"test",work_date:d,store:"Gelsi",status:"work" as const,intervals:[{start:romeDateTime(d,"09:00"),end:romeDateTime(d,"13:00")},{start:romeDateTime(d,"15:00"),end:romeDateTime(d,"19:40")}],notes:"",updated_at:"test"};const target=latestPunch([day],d)!;assert.equal(target.field,"end");assert.equal(target.index,1);assert.equal(localTime(correctedPunchTime(target,"19:30")),"19:30");assert.throws(()=>correctedPunchTime(target,"14:30"));assert.throws(()=>correctedPunchTime(punchTarget(day,1,"start")!,"12:00"));assert.equal(localTime(day.intervals[1].end!),"19:40");assert.equal(latestPunch([day],"2026-12-20"),null);});
+
+test("statistics closed intervals, weekends, case-insensitive shops and partial comparison",async()=>{
+ const {workStatistics,nationalHoliday}=await import("../lib/model.ts");
+ const make=(day:string,store:string,status:"work"|"rest"|"sick",times:[string,string|null][])=>({user_id:"test",work_date:day,store,status,intervals:times.map(([a,b])=>({start:romeDateTime(day,a),end:b?romeDateTime(day,b):null})),notes:"",updated_at:"test"});
+ const data=[make("2026-12-05","Gelsi","work",[["09:00","17:00"]]),make("2026-12-06","gelsi","work",[["09:00","13:00"],["15:00","19:00"]]),make("2026-12-07","","rest",[]),make("2026-12-08","Irnerio","work",[["09:00","12:00"],["15:00",null]]),make("2026-12-09","","sick",[]),make("2026-12-20","Future","work",[["09:00","17:00"]]),make("2026-11-18","Gelsi","work",[["09:00","17:00"]]),make("2026-11-21","Gelsi","work",[["09:00","17:00"]])];
+ const s=workStatistics(data,"2026-12","month","2026-12-19");
+ assert.equal(s.total,1140);assert.equal(s.worked,3);assert.equal(s.average,380);assert.equal(s.rest,1);assert.equal(s.sick,1);assert.equal(s.split,1);assert.equal(s.open,1);
+ assert.equal(s.sundays,1);assert.equal(s.sundayMinutes,480);assert.equal(s.saturdays,1);assert.equal(s.holidays,1);assert.equal(s.holidayMinutes,180);
+ assert.equal(s.stores.length,2);assert.equal(s.stores[0].minutes,960);assert.equal(s.previous.total,480);assert.equal(s.previous.end,"2026-11-19");assert.equal(s.top.length,3);assert.equal(s.trend.reduce((a,r)=>a+r.minutes,0),s.total);
+ const yearly=workStatistics(data,"2026","year","2026-12-19");assert.equal(yearly.total,2100);assert.equal(yearly.trend.length,12);assert.equal(yearly.previous.available,false);
+ assert.equal(nationalHoliday("2026-04-06"),true);assert.equal(nationalHoliday("2026-10-04"),true);assert.equal(nationalHoliday("2025-10-04"),false);assert.equal(nationalHoliday("2026-06-29"),false);
+ assert.equal(workStatistics([],"2026-12","month","2026-12-19").total,0);
+});
+test("comparison clamps leap days and month end",async()=>{const {workStatistics}=await import("../lib/model.ts");assert.equal(workStatistics([],"2024","year","2024-02-29").previous.end,"2023-02-28");assert.equal(workStatistics([],"2026-03","month","2026-03-31").previous.end,"2026-02-28")});

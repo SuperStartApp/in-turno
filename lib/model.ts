@@ -37,3 +37,46 @@ export function latestPunch(days:WorkDay[],today:string):PunchTarget|null{
  return latest;
 }
 export function correctedPunchTime(target:PunchTarget,time:string){if(time===localTime(target.time))return target.time;const value=romeDateTime(localDate(new Date(target.time)),time);const spans=target.day.intervals.map((s,i)=>i===target.index?{...s,[target.field]:value}:s);validateSpans(spans,target.day.work_date);return value}
+
+export type StatsPeriod="month"|"year";
+export function periodBounds(period:string,mode:StatsPeriod,today:string){
+ const start=mode==="month"?period+"-01":period+"-01-01";
+ const end=mode==="month"?monthDates(period).at(-1)!:period+"-12-31";
+ return {start,end:end>today?today:end};
+}
+export function nationalHoliday(day:string){
+ const year=Number(day.slice(0,4)),md=day.slice(5);
+ if(["01-01","01-06","04-25","05-01","06-02","08-15","11-01","12-08","12-25","12-26"].includes(md)||year>=2026&&md==="10-04")return true;
+ // Gregorian Easter (Meeus/Jones/Butcher); Easter and Easter Monday.
+ const a=year%19,b=Math.floor(year/100),c=year%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),month=Math.floor((h+l-7*m+114)/31),date=(h+l-7*m+114)%31+1;
+ const easter=String(year).padStart(4,"0")+"-"+String(month).padStart(2,"0")+"-"+String(date).padStart(2,"0");
+ return day===easter||day===addDays(easter,1);
+}
+export function workStatistics(days:WorkDay[],period:string,mode:StatsPeriod,today:string){
+ const {start,end}=periodBounds(period,mode,today);
+ const selected=days.filter(d=>d.work_date>=start&&d.work_date<=end);
+ const work=selected.filter(d=>d.status==="work").map(day=>({day,minutes:minutes(day.intervals)})).filter(r=>r.minutes>0);
+ const total=work.reduce((a,r)=>a+r.minutes,0);
+ const weekdays=(n:number)=>work.filter(r=>new Date(r.day.work_date+"T12:00Z").getUTCDay()===n);
+ const sundays=weekdays(0),saturdays=weekdays(6),holidays=work.filter(r=>nationalHoliday(r.day.work_date));
+ const sum=(rows:typeof work)=>rows.reduce((a,r)=>a+r.minutes,0);
+ const stores=new Map<string,{name:string;minutes:number;days:number}>();
+ for(const r of work){const name=r.day.store.trim()||"Non indicato",key=name.toLocaleLowerCase("it-IT");const s=stores.get(key)??{name,minutes:0,days:0};s.minutes+=r.minutes;s.days++;stores.set(key,s)}
+ const trend:{label:string;minutes:number}[]=[];
+ if(mode==="month"){
+  let from=start;
+  while(from<=end){const day=new Date(from+"T12:00Z").getUTCDay(),weekEnd=addDays(from,(7-day)%7),to=weekEnd>end?end:weekEnd;trend.push({label:from.slice(8)+"–"+to.slice(8),minutes:sum(work.filter(r=>r.day.work_date>=from&&r.day.work_date<=to))});from=addDays(to,1)}
+ }else{
+  for(let i=1;i<=12;i++){const month=period+"-"+String(i).padStart(2,"0");if(month>end.slice(0,7))break;trend.push({label:new Intl.DateTimeFormat("it-IT",{month:"short",timeZone:"UTC"}).format(new Date(month+"-01T12:00Z")),minutes:sum(work.filter(r=>r.day.work_date.startsWith(month)))})}
+ }
+ const prev=mode==="month"?monthStep(period,-1):String(Number(period)-1);
+ const prevStart=mode==="month"?prev+"-01":prev+"-01-01";
+ const fullEnd=mode==="month"?monthDates(prev).at(-1)!:prev+"-12-31";
+ let prevEnd=fullEnd;
+ // For a period still in progress, compare the same calendar days, clamped to the previous period.
+ if(mode==="month"&&period===today.slice(0,7)){prevEnd=prev+"-"+String(Math.min(Number(today.slice(8)),Number(fullEnd.slice(8)))).padStart(2,"0")}
+ if(mode==="year"&&period===today.slice(0,4)){const pm=prev+today.slice(4,7);prevEnd=pm+"-"+String(Math.min(Number(today.slice(8)),monthDates(pm).length)).padStart(2,"0")}
+ const previous=days.filter(d=>d.work_date>=prevStart&&d.work_date<=prevEnd);
+ const previousTotal=previous.filter(d=>d.status==="work").reduce((a,d)=>a+minutes(d.intervals),0);
+ return {start,end,total,worked:work.length,average:work.length?Math.round(total/work.length):0,rest:selected.filter(d=>d.status==="rest").length,sick:selected.filter(d=>d.status==="sick").length,leave:selected.filter(d=>d.status==="leave").length,vacation:selected.filter(d=>d.status==="vacation").length,split:work.filter(r=>r.day.intervals.filter(s=>minutes([s])>0).length>=2).length,sundays:sundays.length,sundayMinutes:sum(sundays),saturdays:saturdays.length,saturdayMinutes:sum(saturdays),holidays:holidays.length,holidayMinutes:sum(holidays),open:selected.filter(isOpen).length,recorded:selected.length,top:work.sort((a,b)=>b.minutes-a.minutes||a.day.work_date.localeCompare(b.day.work_date)).slice(0,5),stores:[...stores.values()].sort((a,b)=>b.minutes-a.minutes||a.name.localeCompare(b.name,"it")),trend,previous:{start:prevStart,end:prevEnd,total:previousTotal,available:previous.length>0,delta:total-previousTotal}};
+}
