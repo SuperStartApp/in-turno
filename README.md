@@ -12,3 +12,6 @@ Correzione rapida: nella schermata Timbra, aprire Correggi orario sull’ultima 
 
 ## Statistiche personali
 Scheda mensile e annuale, totali e media delle ore chiuse, weekend e festività nazionali italiane (escluse patronali locali), giornate con almeno due intervalli chiusi, assenze registrate, negozi (raggruppati senza distinzione di maiuscole/minuscole), andamento settimanale o mensile e cinque giornate più lunghe con accesso alla modifica. Il confronto del periodo in corso usa gli stessi giorni di calendario del periodo precedente, se disponibili. PDF dedicato. Le categorie weekend/festivi possono sovrapporsi. Nessun nuovo accesso o tabella: calcolo dai dati personali già caricati, nessuna stima di straordinari.
+
+## SuPeR Life
+La pagina /life raccoglie le applicazioni personali e la guida PWA per Android e iPhone. La pagina /account offre registrazione e recupero password con Supabase Auth; per usare le email con utenti esterni occorrono registrazione consentita, provider SMTP configurato e redirect URL autorizzati per /account?mode=confirmed e /account?mode=reset sui domini di produzione. Non sono introdotti nuovi privilegi o tabelle; ogni applicazione mantiene la propria sessione e le policy RLS.
